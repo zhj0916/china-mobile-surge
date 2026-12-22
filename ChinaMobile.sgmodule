@@ -1,0 +1,96 @@
+#!name=中国移动
+#!desc=净化开屏、首页轮播、专区横幅、钱包营销浮层与「我的」弹窗（Surge 6.1.0 适配版）
+#!author=Yuheng0101, anker1209, ccyykk666, sooyaaabo; 轮播净化 TomCatXue
+#!homepage=https://github.com/TomCatXue/MyCookieCenter
+#!icon=https://raw.githubusercontent.com/TomCatXue/MyCookieCenter/refs/heads/main/icons/10086.jpg
+#!category=去广告
+#!version=1.0.21-surge.2
+#!date=2026-12-23
+#!system=ios
+#!arguments=HideCarousel:true,HomeBasicClean:true,ServicePageClean:true,WalletClean:true,DiscoverClean:true,SmartPageClean:true,AggregationAdClean:true,HideTopFamily:false,HideTopAge:false,HideTopPhone:false,HideTopNearby:false,HideTopAI:false,HideTopEnterprise:false,HideMyHeaderEntry:false,HideMyCheckIn:false,HideMyServices:false,HideMyFamilyCube:false,HideMyDevicesCube:false,HideMyMiniProgram:false,HideMyDigitalHuman:false,HideMySelections:false,HideMyGroup:false,HideMyRingtone:false,HideMyCloudDrive:false,HideMyToolbox:false,HideMyLifeServices:false,HideMySpecialServices:false,HideMyVideo:false,HideMyExclusiveServices:false,HideMyNewCall:false,HideBottomVideo:false
+#!arguments-desc=布尔开关，仅接受小写 true 或 false。默认开启：轮播、首页、专区、钱包、发现、智能、弹窗 7 项净化；其余按需开启。
+
+# ============================================================================
+# 中国移动净化 · Surge 6.1.0 适配版
+# 上游插件：TomCatXue/MyCookieCenter  loon/ChinaMobile.plugin  v1.0.21（2026-12-05）
+# 上游脚本：scripts/cmcc/remove_ads.js?v=978fc34a
+#           SHA-256 978fc34a7257b0e0ef15212d5fea64145172bea559baab85fb028f9ff033fb8c
+#
+# 相对 Loon 原插件的适配内容：
+#   1. Loon 的 [Argument] 开关在 Surge 中不存在，已改为 Surge 原生 #!arguments 参数表；
+#      在 Surge 的模块参数界面把对应项改成 true / false 即可，默认值与上游一致。
+#   2. Loon 的 reject(200) / reject_dict(200) 需要返回 200 模拟响应；Surge 6.1.0 的
+#      [URL Rewrite] 只有 reject（返回错误页），reject-200 / reject-dict 并非 Surge 语法。
+#      因此改用 Surge 原生的 [Map Local] 在请求阶段直接返回本地响应：
+#      空响应体 或 Content-Type: application/json 的 {}，状态码均为 200，并保留大小写不敏感匹配。
+#   3. 新版 Loon [Script] 行已改为 Surge [Script] 的 http-response 声明，
+#      保留原匹配正则、各脚本实际用到的参数子集、timeout=10 与 requires-body。
+#   4. [MITM] 使用 %APPEND%，只把本模块所需域名追加到主配置，不覆盖已有主机名。
+#   5. 上游脚本依赖 Loon 内置的同步 $crypto.aes 接口，Surge 6.1.0 不提供该接口，
+#      核心 AES 接口直接引用远程原脚本会被 catch 静默跳过。因此本模块的 script-path
+#      指向配套的 ChinaMobile.surge.js：它在原脚本前加入纯 JavaScript AES-CBC/PKCS#7
+#      兼容层，并做了两处必要修正：改写响应后同步移除过期的 Content-Encoding；
+#      画布净化按实际内容判断是否变更（上游只比较行数，会漏掉未清空整行的组件删除）。
+#      本地安装时请将本模块与配套脚本放在一起；远程安装版则通过 HTTPS 引用同一仓库中的脚本。
+#
+# 注意：本模块需要开启 Surge 的脚本功能和 MITM；HTTPS 解密还需安装并信任 Surge CA。
+# ============================================================================
+
+[Rule]
+# APM 行为与埋点日志上报拦截
+DOMAIN-SUFFIX,cmicapm.com,REJECT
+DOMAIN-SUFFIX,dc.cmicapm.com,REJECT
+DOMAIN-SUFFIX,jiguang.coc.10086.cn,REJECT
+DOMAIN-SUFFIX,uba.cmft.com.cn,REJECT
+DOMAIN-SUFFIX,yxfk.market.chinamobile.com,REJECT
+DOMAIN-SUFFIX,uem.migu.cn,REJECT
+DOMAIN-SUFFIX,da.mmarket.com,REJECT
+DOMAIN-SUFFIX,dfp.cmft.com.cn,REJECT
+DOMAIN-SUFFIX,mtm.online-cmcc.cn,REJECT
+# 移动开屏广告与第三方广告 SDK 域名直拒
+DOMAIN,ad.mcloud.139.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN-SUFFIX,e.qq.com,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
+DOMAIN-SUFFIX,bytegoofy.com,REJECT
+# 第三方广告配置 SDK 的配置子域（保留 upc.zztfly.com 合规接口）
+DOMAIN,cfgc.zztfly.com,REJECT
+DOMAIN,cfgc.flysleep.cn,REJECT
+
+[Map Local]
+# 开屏与基础广告接口：HTTP 200 + 零长度响应体（对应原 Loon reject(200)）
+(?i)^https?://(?:client\.app\.coc|app)\.10086\.cn/biz-orange/(?:DN|DA)/(?:explorePage/.*|emotionMarket)(?:\?.*)?$ data-type=text data="" status-code=200
+# 营销弹窗 / 浮层 / 广告位接口：HTTP 200 + JSON 空对象 {}（对应原 Loon reject_dict(200)）
+# {} 的 Base64 为 e30=；用 base64 可避免 Surge iOS 对 text 类型 JSON 引号的转义差异
+(?i)^https?://client\.app\.coc\.10086\.cn/biz-orange/(?:DN/(?:dropsAdver.*|homepagePopup/getSortInfo|homePage/getPopupInfo|detainment/.*)|DH/(?:detainment/.*|facePopup/.*|livePopup/.*)|DA/liveSuspension/getPageCode)(?:\?.*)?$ data-type=base64 data="e30=" status-code=200 header="Content-Type: application/json"
+(?i)^https?://app\.jf\.10086\.cn/cmcc-h5-shop/cms/(?:advertisePosition|advertisePage|globalIcon)(?:\?.*)?$ data-type=base64 data="e30=" status-code=200 header="Content-Type: application/json"
+
+[Script]
+# 页面与轮播净化核心脚本：首页、我的、专区、启动初始化、顶栏/底栏导航、弹窗等（使用全部 31 个开关）
+cmcc_core_clean = type=http-response,pattern=(?i)^https://(?:client\.app\.coc\.10086\.cn/biz-orange/(?:DN/(?:homePage/getTopAreaList|myPageNew/getMyPageNew|multipleInterfaces/aggregationData|init/(?:getNavigation|startInit)|searchWord/getSearchWordInfo|titleBar/getIcon)|DH/toast/august/getToast|DA/baseServiceFunction/getAdverList)|h\.app\.coc\.10086\.cn/biz-orange/(?:DA/baseServiceFunction/getAdverList|DH/MyPage/getFamilyCube))(?:\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=HideCarousel={{{HideCarousel}}}&HomeBasicClean={{{HomeBasicClean}}}&ServicePageClean={{{ServicePageClean}}}&WalletClean={{{WalletClean}}}&DiscoverClean={{{DiscoverClean}}}&SmartPageClean={{{SmartPageClean}}}&AggregationAdClean={{{AggregationAdClean}}}&HideTopFamily={{{HideTopFamily}}}&HideTopAge={{{HideTopAge}}}&HideTopPhone={{{HideTopPhone}}}&HideTopNearby={{{HideTopNearby}}}&HideTopAI={{{HideTopAI}}}&HideTopEnterprise={{{HideTopEnterprise}}}&HideMyHeaderEntry={{{HideMyHeaderEntry}}}&HideMyCheckIn={{{HideMyCheckIn}}}&HideMyServices={{{HideMyServices}}}&HideMyFamilyCube={{{HideMyFamilyCube}}}&HideMyDevicesCube={{{HideMyDevicesCube}}}&HideMyMiniProgram={{{HideMyMiniProgram}}}&HideMyDigitalHuman={{{HideMyDigitalHuman}}}&HideMySelections={{{HideMySelections}}}&HideMyGroup={{{HideMyGroup}}}&HideMyRingtone={{{HideMyRingtone}}}&HideMyCloudDrive={{{HideMyCloudDrive}}}&HideMyToolbox={{{HideMyToolbox}}}&HideMyLifeServices={{{HideMyLifeServices}}}&HideMySpecialServices={{{HideMySpecialServices}}}&HideMyVideo={{{HideMyVideo}}}&HideMyExclusiveServices={{{HideMyExclusiveServices}}}&HideMyNewCall={{{HideMyNewCall}}}&HideBottomVideo={{{HideBottomVideo}}},timeout=10
+
+# 底栏净化：视频 / 探索 / 娱乐
+cmcc_bottom_bar_clean = type=http-response,pattern=(?i)^https://client\.app\.coc\.10086\.cn/biz-orange/DN/bottomNavigationService/getNavigationInfo(?:\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=HideBottomVideo={{{HideBottomVideo}}},timeout=10
+
+# 消息与卡券横幅净化
+cmcc_message_coupon_clean = type=http-response,pattern=(?i)^https://h\.app\.coc\.10086\.cn/biz-orange/DH/(?:message_query/message/query/list|myCardVoucher/getBannerList)(?:\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=HideCarousel={{{HideCarousel}}},timeout=10
+
+# 充话费看板横幅净化
+cmcc_common_board_clean = type=http-response,pattern=(?i)^https://app\.10086\.cn/biz-orange/DA/commonBoard/getCommonBoard(?:\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=HideCarousel={{{HideCarousel}}},timeout=10
+
+# 我的钱包（app.jf.10086.cn）与充话费专区净化
+cmcc_jf_wallet_clean = type=http-response,pattern=(?i)^https://app\.jf\.10086\.cn/cmcc-h5-shop/(?:cms/(?:contents|yourFavorite)|hePay/all)(?:\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=WalletClean={{{WalletClean}}}&HideCarousel={{{HideCarousel}}},timeout=10
+
+# 和包钱包 H5（p.10086.cn）营销净化
+cmcc_hebao_wallet_clean = type=http-response,pattern=(?i)^https://p\.10086\.cn/waph5/hebaoPay/hbpayIndex(?:\?|$),requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=WalletClean={{{WalletClean}}},timeout=10
+
+# 发现页短视频、大轮播图与新闻资讯文章流净化
+cmcc_migu_discover_clean = type=http-response,pattern=(?i)^https?://display-sc\.miguvideo\.com/display/v3/static(?:/.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=DiscoverClean={{{DiscoverClean}}}&HideCarousel={{{HideCarousel}}},timeout=10
+
+# 智能专区与爱家画布布局净化
+cmcc_canvas_smart_home_clean = type=http-response,pattern=(?i)^https://res\.coc\.10086\.cn/res/cdn/coc1/fixedPath/production\.rightsmarket-h5-canvas\.online\.layout\..*\.json(?:\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js,argument=HideCarousel={{{HideCarousel}}}&SmartPageClean={{{SmartPageClean}}},timeout=10
+
+[MITM]
+# %APPEND% 追加到现有 MITM 主机名，不覆盖主配置及其他模块的列表
+hostname = %APPEND% client.app.coc.10086.cn, h.app.coc.10086.cn, app.10086.cn, ad.mcloud.139.com, app.jf.10086.cn, p.10086.cn, display-sc.miguvideo.com, res.coc.10086.cn
