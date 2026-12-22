@@ -1,0 +1,67 @@
+name: Upstream Sync
+
+# GitHub Actions schedules are best-effort; actual commit time may be a few minutes
+# later than the cron slot when runners are busy. 15 minutes is the poll interval.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "sync_upstream.cjs"
+      - "build_module.cjs"
+      - "build_companion.cjs"
+      - "surge_crypto_shim.js"
+      - "verify_generated.cjs"
+      - ".github/workflows/upstream-sync.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-sync-main
+  cancel-in-progress: false
+
+jobs:
+  sync-upstream:
+    name: Sync TomCatXue/MyCookieCenter ChinaMobile.plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch upstream plugin and script, then rebuild Surge artifacts
+        shell: bash
+        run: node sync_upstream.cjs
+
+      - name: Verify generated Surge module and companion script
+        shell: bash
+        run: node verify_generated.cjs
+
+      - name: Commit and push only when upstream output changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILES=(ChinaMobile.sgmodule ChinaMobile.surge.js upstream-lock.json)
+          if [ -z "$(git status --porcelain -- "${FILES[@]}")" ]; then
+            echo "Upstream unchanged; generated artifacts are already up to date."
+            exit 0
+          fi
+          echo "Generated artifacts changed:"
+          git diff --stat -- "${FILES[@]}" || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "${FILES[@]}"
+          VERSION="$(node -p 'require("./upstream-lock.json").upstream.pluginVersion || "unknown"')"
+          git commit -m "chore: sync upstream ChinaMobile.plugin v${VERSION}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
