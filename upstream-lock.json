@@ -1,0 +1,29 @@
+{
+  "upstream": {
+    "repository": "TomCatXue/MyCookieCenter",
+    "branch": "main",
+    "pluginPath": "loon/ChinaMobile.plugin",
+    "pluginVersion": "1.0.21",
+    "pluginDate": "2026-12-05 09:58",
+    "pluginSha256": "7b44e082695437eb3b5220207d900786efc01afd848f726926ebe3e3d8e3f942",
+    "scriptUrl": "https://raw.githubusercontent.com/TomCatXue/MyCookieCenter/main/scripts/cmcc/remove_ads.js?v=978fc34a",
+    "scriptVersion": "v1.1.7",
+    "scriptUpdated": "2026-10-25 13:48",
+    "scriptSha256": "978fc34a7257b0e0ef15212d5fea64145172bea559baab85fb028f9ff033fb8c"
+  },
+  "generated": {
+    "adaptation": "surge.2",
+    "sgmoduleSha256": "d6e825245eff3f1d935dcba958ae68aa31280891aee28c8ca6c7f91e2dc717c9",
+    "companionSha256": "e93d7800fb9b2ebaff06ba4aff0a5eb142df9d8c7cf2511cbf0acab5e780a4ee",
+    "argumentsCount": 31,
+    "defaultOnCount": 7,
+    "rulesCount": 17,
+    "mapLocalCount": 3,
+    "scriptsCount": 8,
+    "mitmHostsCount": 8,
+    "patches": {
+      "signedResultContentEncoding": "applied",
+      "filterCanvasLayoutChangeDetection": "applied"
+    }
+  }
+}
