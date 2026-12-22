@@ -1,6 +1,8 @@
 # 中国移动 · Surge 6.1.0 去广告净化模块
 
-由 [TomCatXue/MyCookieCenter](https://github.com/TomCatXue/MyCookieCenter) 的 Loon 插件 `ChinaMobile.plugin`（v1.0.21，2026-12-05）适配为 Surge 6.1.0 可用的 `.sgmodule`。净化开屏、首页轮播、专区横幅、钱包营销浮层与「我的」弹窗。
+由 [TomCatXue/MyCookieCenter](https://github.com/TomCatXue/MyCookieCenter) 的 Loon 插件 `ChinaMobile.plugin` 适配为 Surge 6.1.0 可用的 `.sgmodule`。净化开屏、首页轮播、专区横幅、钱包营销浮层与「我的」弹窗。
+
+本仓库通过 **GitHub Actions 自动跟随上游更新**：定时拉取上游 `loon/ChinaMobile.plugin` 及它引用的 `remove_ads.js`，重新生成并校验模块与配套脚本，只在有变化时自动提交到 `main`。当前已同步的上游版本、日期、SHA-256 与生成物统计见 [`upstream-lock.json`](upstream-lock.json)。
 
 ## 在 Surge 中远程安装
 
@@ -16,7 +18,7 @@ https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.sg
 https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.surge.js
 ```
 
-因此远程安装时 Surge 会自动下载脚本，**不需要**再手工放本地 JS。更新仓库文件后，在 Surge 里更新外部资源/重新安装模块即可拉取最新版本。
+因此远程安装时 Surge 会自动下载脚本，**不需要**再手工放本地 JS。上游更新并自动提交后，在 Surge 里更新外部资源/重新安装模块即可拉取最新版本。
 
 启用后请确认 **Rewrite（重写）、Scripting（脚本）、MITM** 已开启，并安装且信任 Surge CA 证书。模块的 `[MITM]` 使用 `%APPEND%`，只追加所需主机名，不会覆盖已有配置。重新打开中国移动 App 触发接口；若开屏广告有缓存，可清理 App 缓存或稍后重试。
 
@@ -26,12 +28,22 @@ https://raw.githubusercontent.com/zhj0916/china-mobile-surge/main/ChinaMobile.su
 
 | 文件 | 用途 |
 | --- | --- |
-| `ChinaMobile.sgmodule` | Surge 模块本体：31 个可调参数、17 条域名规则、3 条 `[Map Local]` 本地模拟响应、8 条响应脚本声明、8 个 MITM 主机名 |
-| `ChinaMobile.surge.js` | 配套脚本：上游 `remove_ads.js`（固定版本 `?v=978fc34a`，SHA-256 `978fc34a7257b0e0ef15212d5fea64145172bea559baab85fb028f9ff033fb8c`）+ Surge 运行时兼容层与两处修正 |
+| `ChinaMobile.sgmodule` | Surge 模块本体：由上游插件自动转换的参数表、域名规则、`[Map Local]` 模拟响应、响应脚本声明与 MITM 主机名（统计见锁文件） |
+| `ChinaMobile.surge.js` | 配套脚本：自动拉取的上游 `remove_ads.js` + 本仓库维护的 Surge 运行时兼容层与受保护的两处修正 |
+| `upstream-lock.json` | 本次生成的锁文件：上游插件/脚本版本、SHA-256，以及模块/配套脚本的 SHA-256 与组件数量 |
+| `sync_upstream.cjs`、`build_module.cjs`、`build_companion.cjs`、`surge_crypto_shim.js`、`verify_generated.cjs` | 自动同步所用的 Node.js 构建/校验脚本，支持本地复现 |
+| `.github/workflows/upstream-sync.yml` | GitHub Actions 定时同步工作流 |
+
+## 上游自动同步
+
+- 触发：每 15 分钟定时检查、`main` 分支相关构建文件更新时、以及在 Actions 页面手动 `Run workflow`。GitHub 的定时任务为尽力调度，高峰期可能延迟几分钟。
+- 流程：`sync_upstream.cjs` 下载上游 `main` 分支的 `loon/ChinaMobile.plugin`，从插件内解析 `script("…")` 指向的远程脚本并下载；在临时目录重建、校验成功后才写回仓库根目录，随后工作流只在 `git status` 有变化时以 `github-actions[bot]` 提交并推送。
+- 上游改动若涉及新的开关，转换器会动态写入 `#!arguments` 并保留各脚本实际引用的参数子集；Rewrite 的 `reject` / `reject_dict` 与脚本条目也按插件内容生成，不再把旧版数量写死。若上游新增了本转换器暂不支持的语法，工作流会失败并保留上一版可用文件，不会发布半成品。
+- 若上游 `remove_ads.js` 重构导致两处兼容补丁的精确锚点消失，同步仍会带上 AES 兼容层继续发布，并在运行日志与锁文件中把对应补丁标记为 `skipped-template-changed`，方便人工复核。
 
 ## 可调参数
 
-Surge 模块参数表中可见 31 个布尔项，值只接受小写 `true` / `false`。
+以下为当前同步版本（v1.0.21）的参数；上游以后增删开关时，以 `upstream-lock.json` 与模块实际参数表为准。模块参数值只接受小写 `true` / `false`。
 
 默认开启的 7 项：
 
